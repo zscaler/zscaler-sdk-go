@@ -3,6 +3,7 @@ package unit
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -166,4 +167,88 @@ func TestCBIProfileController_GetByNameOrID_NotFound_SDK(t *testing.T) {
 	require.Error(t, err)
 	require.Nil(t, got)
 	assert.Contains(t, err.Error(), "does-not-exist")
+}
+
+// The update request always carries deepLink.enabled and deepLink.applications.
+// The API rejects a deepLink object without "enabled", and an update that leaves
+// deepLink out keeps the current setting, so enabled=false must be sent to turn
+// deep linking off.
+func TestCBIProfileController_Update_DeepLink_SDK(t *testing.T) {
+	cases := []struct {
+		name     string
+		deepLink *cbiprofilecontroller.DeepLink
+		want     map[string]interface{}
+	}{
+		{
+			name:     "disabled is sent explicitly",
+			deepLink: &cbiprofilecontroller.DeepLink{},
+			want:     map[string]interface{}{"enabled": false, "applications": []interface{}{}},
+		},
+		{
+			name:     "enabled with applications",
+			deepLink: &cbiprofilecontroller.DeepLink{Enabled: true, Applications: []string{"app1", "app2"}},
+			want:     map[string]interface{}{"enabled": true, "applications": []interface{}{"app1", "app2"}},
+		},
+		{
+			name:     "nil applications are sent as an empty list",
+			deepLink: &cbiprofilecontroller.DeepLink{Enabled: true},
+			want:     map[string]interface{}{"enabled": true, "applications": []interface{}{}},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			server := common.NewTestServer()
+			defer server.Close()
+
+			profileID := "profile-12345"
+			path := "/zpa/cbiconfig/cbi/api/customers/" + testCustomerID + "/profiles/" + profileID
+			server.On("PUT", path, common.NoContentResponse())
+
+			service, err := common.CreateTestService(context.Background(), server, testCustomerID)
+			require.NoError(t, err)
+
+			profile := &cbiprofilecontroller.IsolationProfile{
+				ID:               profileID,
+				Name:             "Updated Profile",
+				SecurityControls: &cbiprofilecontroller.SecurityControls{DeepLink: tc.deepLink},
+			}
+			_, err = cbiprofilecontroller.Update(context.Background(), service, profileID, profile)
+			require.NoError(t, err)
+
+			req := server.LastRequest()
+			require.NotNil(t, req)
+			var body map[string]interface{}
+			require.NoError(t, json.Unmarshal(req.Body, &body))
+			controls, ok := body["securityControls"].(map[string]interface{})
+			require.True(t, ok, "request has no securityControls: %s", req.Body)
+			assert.Equal(t, tc.want, controls["deepLink"])
+		})
+	}
+}
+
+// Without a deepLink, the update request leaves deepLink out.
+func TestCBIProfileController_Update_NoDeepLink_SDK(t *testing.T) {
+	server := common.NewTestServer()
+	defer server.Close()
+
+	profileID := "profile-12345"
+	path := "/zpa/cbiconfig/cbi/api/customers/" + testCustomerID + "/profiles/" + profileID
+	server.On("PUT", path, common.NoContentResponse())
+
+	service, err := common.CreateTestService(context.Background(), server, testCustomerID)
+	require.NoError(t, err)
+
+	profile := &cbiprofilecontroller.IsolationProfile{
+		ID:               profileID,
+		Name:             "Updated Profile",
+		SecurityControls: &cbiprofilecontroller.SecurityControls{CopyPaste: "all"},
+	}
+	_, err = cbiprofilecontroller.Update(context.Background(), service, profileID, profile)
+	require.NoError(t, err)
+
+	var body map[string]interface{}
+	require.NoError(t, json.Unmarshal(server.LastRequest().Body, &body))
+	controls := body["securityControls"].(map[string]interface{})
+	assert.NotContains(t, controls, "deepLink")
 }

@@ -13,9 +13,18 @@ Track all Zscaler SDK GO releases. New resources, features, and bug fixes will b
 
 ---
 
-``Last updated: v3.8.62``
+``Last updated: v3.8.63``
 
 ---
+
+# 3.8.63 (November 30, 2026)
+
+## Notes
+- Golang: **v1.26**
+
+### Bug Fixes
+
+- [PR #486](https://github.com/zscaler/zscaler-sdk-go/pull/486) - ZPA `cbiprofilecontroller`: `securityControls.deepLink` now always sends `enabled` and `applications`. Both fields were left out when empty, so a deep link that was turned off was sent as `"deepLink": {}` and the API rejected the update with `invalid.request` `"securityControls.deepLink.enabled" is required`. Leaving `deepLink` out of an update keeps the current setting, so deep linking could not be turned off at all. A disabled deep link is now sent as `{"enabled": false, "applications": []}`, and a deep link without applications sends `"applications": []` instead of `null`. Observed with terraform-provider-zpa `zpa_cloud_browser_isolation_external_profile`: a `deep_link` block with `enabled = false` and `applications = []` failed with that error. A profile without a `deepLink` still leaves it out of the request.
 
 # 3.8.62 (November 20, 2026)
 
