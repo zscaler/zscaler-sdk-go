@@ -2,6 +2,7 @@ package cbiprofilecontroller
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -84,9 +85,23 @@ type SecurityControls struct {
 	DeepLink           *DeepLink  `json:"deepLink,omitempty"`
 }
 
+// DeepLink always sends both fields. The API requires "enabled" whenever
+// deepLink is present, and an update that leaves deepLink out keeps the current
+// setting, so sending enabled=false is the only way to turn deep linking off.
+// An empty "applications" list clears the allowed applications.
 type DeepLink struct {
-	Enabled      bool     `json:"enabled,omitempty"`
-	Applications []string `json:"applications,omitempty"`
+	Enabled      bool     `json:"enabled"`
+	Applications []string `json:"applications"`
+}
+
+// MarshalJSON sends a nil Applications list as [] rather than null.
+func (d DeepLink) MarshalJSON() ([]byte, error) {
+	type deepLink DeepLink
+	out := deepLink(d)
+	if out.Applications == nil {
+		out.Applications = []string{}
+	}
+	return json.Marshal(out)
 }
 
 type Regions struct {

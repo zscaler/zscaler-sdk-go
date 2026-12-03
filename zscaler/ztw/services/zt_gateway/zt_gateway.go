@@ -29,14 +29,15 @@ const (
 type ZtGateway struct {
 	AvailabilityZoneIds          []string                 `json:"availabilityZoneIds,omitempty"`
 	CreateTime                   int                      `json:"createTime,omitempty"`
+	DrTestingMode                bool                     `json:"drTestingMode,omitempty"`
 	EgressIPs                    map[string]interface{}   `json:"egressIPs,omitempty"`
 	HealthStatus                 string                   `json:"healthStatus,omitempty"`
-	ID                           int                      `json:"id"`
+	ID                           int                      `json:"id,omitempty"`
 	LastModTime                  int                      `json:"lastModTime,omitempty"`
-	LastModUid                   LastModUid               `json:"lastModUid,omitempty"`
+	LastModUid                   *LastModUid              `json:"lastModUid,omitempty"`
 	Name                         string                   `json:"name,omitempty"`
 	Platform                     string                   `json:"platform,omitempty"`
-	ProvData                     ProvData                 `json:"provData,omitempty"`
+	ProvData                     *ProvData                `json:"provData,omitempty"`
 	Region                       string                   `json:"region,omitempty"`
 	EndpointServiceName          string                   `json:"endpointServiceName,omitempty"`
 	Endpoints                    []map[string]interface{} `json:"endpoints,omitempty"`
@@ -53,14 +54,15 @@ type LastModUid struct {
 }
 
 type ProvData struct {
-	AccountGroups         []AccountGroup   `json:"accountGroups,omitempty"`
-	AdditionalAwsAccounts []string         `json:"additionalAwsAccounts,omitempty"`
-	AllowedAccounts       []AllowedAccount `json:"allowedAccounts,omitempty"`
-	DrTestingMode         bool             `json:"drTestingMode,omitempty"`
-	GlobalProfile         GlobalProfile    `json:"globalProfile,omitempty"`
-	LocationName          string           `json:"locationName,omitempty"`
-	LocationTemplate      LocationTemplate `json:"locationTemplate,omitempty"`
-	IamPrincipals         []IamPrincipal   `json:"iamPrincipals,omitempty"`
+	AccountGroups         []AccountGroup    `json:"accountGroups,omitempty"`
+	AdditionalAwsAccounts []string          `json:"additionalAwsAccounts,omitempty"`
+	AllowedAccounts       []AllowedAccount  `json:"allowedAccounts,omitempty"`
+	DrTestingMode         bool              `json:"drTestingMode,omitempty"`
+	GlobalProfile         *GlobalProfile    `json:"globalProfile,omitempty"`
+	LocationName          string            `json:"locationName,omitempty"`
+	LocationTemplate      *LocationTemplate `json:"locationTemplate,omitempty"`
+	IamPrincipals         []IamPrincipal    `json:"iamPrincipals,omitempty"`
+	EnablePublicIp        bool              `json:"enablePublicIp,omitempty"`
 }
 
 type AccountGroup struct {
@@ -70,9 +72,12 @@ type AccountGroup struct {
 }
 
 type AllowedAccount struct {
-	Deleted bool   `json:"deleted,omitempty"`
-	ID      int    `json:"id"`
-	Name    string `json:"name,omitempty"`
+	Deleted      bool   `json:"deleted,omitempty"`
+	ID           int    `json:"id"`
+	Name         string `json:"name,omitempty"`
+	CloudType    string `json:"cloudType,omitempty"`
+	AccountID    string `json:"accountId,omitempty"`
+	OriginalName string `json:"originalName,omitempty"`
 }
 
 type GlobalProfile struct {
@@ -85,7 +90,7 @@ type LocationTemplate struct {
 	ID          int                            `json:"id"`
 	Name        string                         `json:"name,omitempty"`
 	Desc        string                         `json:"desc,omitempty"`
-	Template    Template                       `json:"template,omitempty"`
+	Template    *Template                      `json:"template,omitempty"`
 	Editable    bool                           `json:"editable,omitempty"`
 	LastModUid  *common.CommonIDNameExternalID `json:"lastModUid,omitempty"`
 	LastModTime int                            `json:"lastModTime,omitempty"`
