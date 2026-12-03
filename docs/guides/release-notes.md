@@ -13,9 +13,18 @@ Track all Zscaler SDK GO releases. New resources, features, and bug fixes will b
 
 ---
 
-``Last updated: v3.8.63``
+``Last updated: v3.8.64``
 
 ---
+
+# 3.8.64 (December 2, 2026)
+
+## Notes
+- Golang: **v1.26**
+
+### Bug Fixes
+
+- [PR #487](https://github.com/zscaler/zscaler-sdk-go/pull/487) - Fixed ZTW attribute `drTestingMode` in ZT Gateway resource struct.
 
 # 3.8.63 (November 30, 2026)
 
