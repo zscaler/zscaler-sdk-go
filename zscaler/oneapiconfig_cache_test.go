@@ -172,3 +172,53 @@ func TestExecuteRequest_ReadWithoutOverlappingWriteIsCached(t *testing.T) {
 	}
 	assert.Equal(t, int32(1), atomic.LoadInt32(&gets), "repeated reads without writes must be served from cache")
 }
+
+// A read made with ContextWithFreshCache must reach the API even when the
+// response is cached, and must cache what it gets, so a resource polling an
+// object until it changes status doesn't see the first status it read for the
+// whole cache TTL. Reads without it keep using the cache.
+func TestExecuteRequest_FreshCacheSkipsLookup(t *testing.T) {
+	const item = "/ztw/api/v1/ztGateway/1"
+	var gets int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/oauth2/v1/token":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"token_type":"Bearer","access_token":"tok","expires_in":3599}`))
+		case r.Method == http.MethodGet && r.URL.Path == item:
+			n := atomic.AddInt32(&gets, 1)
+			w.Header().Set("Content-Type", "application/json")
+			if n == 1 {
+				_, _ = w.Write([]byte(`{"id":1,"healthStatus":"NOT_AVAILABLE"}`))
+			} else {
+				_, _ = w.Write([]byte(`{"id":1,"healthStatus":"HEALTHY"}`))
+			}
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	c := newCachingTestClient(t, srv)
+	c.oauth2Credentials.ZTWHTTPClient = c.oauth2Credentials.HTTPClient
+	ctx := context.Background()
+
+	body, _, _, err := c.ExecuteRequest(ctx, http.MethodGet, item, nil, nil, "")
+	require.NoError(t, err)
+	assert.Contains(t, string(body), "NOT_AVAILABLE")
+
+	body, _, _, err = c.ExecuteRequest(ctx, http.MethodGet, item, nil, nil, "")
+	require.NoError(t, err)
+	assert.Contains(t, string(body), "NOT_AVAILABLE", "a read without ContextWithFreshCache must be served from cache")
+	assert.Equal(t, int32(1), atomic.LoadInt32(&gets))
+
+	body, _, _, err = c.ExecuteRequest(ContextWithFreshCache(ctx), http.MethodGet, item, nil, nil, "")
+	require.NoError(t, err)
+	assert.Contains(t, string(body), "HEALTHY", "a fresh read must reach the API")
+	assert.Equal(t, int32(2), atomic.LoadInt32(&gets))
+
+	body, _, _, err = c.ExecuteRequest(ctx, http.MethodGet, item, nil, nil, "")
+	require.NoError(t, err)
+	assert.Contains(t, string(body), "HEALTHY", "the fresh response must replace the cached one")
+	assert.Equal(t, int32(2), atomic.LoadInt32(&gets))
+}

@@ -615,6 +615,9 @@ func (c *Client) do(req *http.Request, start time.Time, reqID string) (*http.Res
 		}
 		resp := c.cache.Get(key)
 		inCache := resp != nil
+		if cache.FreshCacheFromContext(req.Context()) {
+			inCache = false
+		}
 		if c.freshCache {
 			c.cache.Delete(key)
 			inCache = false

@@ -26,6 +26,12 @@ type AuditLogEntryReportTaskInfo struct {
 	ErrorMessage string `json:"errorMessage,omitempty"`
 
 	ErrorCode string `json:"errorCode,omitempty"`
+
+	// Identifier of the export request, returned by POST /auditlogEntryReport
+	StatusId string `json:"statusId,omitempty"`
+
+	// Type of report the export request produced
+	ReportType string `json:"reportType,omitempty"`
 }
 
 type AuditLogEntryRequest struct {
@@ -78,10 +84,14 @@ func GetAll(ctx context.Context, service *zscaler.Service) (AuditLogEntryReportT
 }
 
 func GetAdminAuditLogsDownload(ctx context.Context, service *zscaler.Service) ([]byte, error) {
-	var csvData []byte
-
-	// Perform a GET request to download the CSV file
-	err := service.Client.Read(ctx, auditLogEntryReportEndpoint+"/download", &csvData)
+	// The download endpoint returns the report as CSV, not JSON, so the raw
+	// body has to be handed back untouched. Client.Read would json.Unmarshal
+	// it into the []byte and fail on the first character of the CSV header.
+	//
+	// acceptContentType is deliberately empty so the request defaults to
+	// application/json: a body-less GET that asks for text/csv can be
+	// rejected with 415 by the OneAPI gateway.
+	csvData, err := service.Client.ReadRaw(ctx, auditLogEntryReportEndpoint+"/download", "")
 	if err != nil {
 		return nil, fmt.Errorf("failed to download audit log report: %w", err)
 	}
@@ -96,9 +106,12 @@ func CreateAdminAuditLogsExport(ctx context.Context, service *zscaler.Service, e
 		return nil, fmt.Errorf("failed to export audit log entry report: %w", err)
 	}
 
-	// Ensure the response is 204 No Content as expected
-	if httpResp.StatusCode != http.StatusNoContent {
-		return nil, fmt.Errorf("unexpected response code: %d, expected 204 No Content", httpResp.StatusCode)
+	// A started export is answered either with 204 No Content or with 200 OK
+	// carrying {"status":"EXECUTING","statusId":"..."}. Accept any 2xx:
+	// insisting on 204 reported a report that had in fact been started as a
+	// failure, and the caller then never polled for it.
+	if httpResp.StatusCode < http.StatusOK || httpResp.StatusCode >= http.StatusMultipleChoices {
+		return nil, fmt.Errorf("unexpected response code: %d, expected a 2xx response", httpResp.StatusCode)
 	}
 
 	// Log successful report creation

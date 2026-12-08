@@ -390,6 +390,7 @@ When `WithCache(true)`:
 - GET responses cached by URL key
 - POST/PUT/DELETE auto-invalidate related entries via parent-collection invalidation (v3.8.32+ for the OneAPI client; previously only the legacy v2 clients did this, which manifested as stale `GetAll` snapshots in the Terraform provider's rule reorder loop — see SUP-3988).
 - No action needed in service implementations
+- To read the current state of an object (for example, polling until a status changes), pass `zscaler.ContextWithFreshCache(ctx)` at that call site. The GET skips the cache lookup and its response is cached as usual; every other request still uses the cache. It is honoured by the OneAPI client (`ExecuteRequest`) and the ZIA and ZTW legacy clients (`do`). The ZPA legacy client builds requests without a context, so it doesn't apply there. Don't disable caching to get fresh reads, and don't add per-service bypasses.
 
 ## Critical Gotchas
 

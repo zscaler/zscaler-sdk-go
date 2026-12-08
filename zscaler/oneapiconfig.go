@@ -546,7 +546,13 @@ func (c *Client) ExecuteRequest(ctx context.Context, method, endpoint string, bo
 	// For GET requests, check cache first and handle request deduplication
 	var ifr *inFlightRequest
 	var cacheRead *cache.TrackedRead
-	if method == http.MethodGet && c.oauth2Credentials.Zscaler.Client.Cache.Enabled && !isSandboxRequest {
+	if method == http.MethodGet && c.oauth2Credentials.Zscaler.Client.Cache.Enabled && !isSandboxRequest && cache.FreshCacheFromContext(ctx) {
+		// The caller asked for the current state (ContextWithFreshCache): skip
+		// the cache lookup and the in-flight deduplication, and cache the
+		// fresh response below.
+		cacheRead = c.cacheWrites.BeginRead(key)
+		defer cacheRead.Done()
+	} else if method == http.MethodGet && c.oauth2Credentials.Zscaler.Client.Cache.Enabled && !isSandboxRequest {
 		// Check cache first
 		cachedResp := c.oauth2Credentials.CacheManager.Get(key)
 		if cachedResp != nil {
