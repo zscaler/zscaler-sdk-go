@@ -1,5 +1,19 @@
 # Changelog
 
+# 3.8.65 (December 8, 2026)
+
+## Notes
+- Golang: **v1.26**
+
+### Enhancements
+
+- [PR #489](https://github.com/zscaler/zscaler-sdk-go/pull/489) - New `zscaler.ContextWithFreshCache(ctx)` lets a caller read the current state of an object without turning off the response cache. A `GET` made with the returned context skips the cache lookup and always reaches the API, and its response is cached as usual, so later reads that use the cache get the fresh copy. Every other request keeps using the cache. Use it for reads that poll an object until its status changes: until now such a poll got the first response it read for the whole cache TTL (10 minutes by default), so the change was seen up to 10 minutes late. It applies to the OneAPI client and to the ZIA and ZTW legacy clients, and has no effect when caching is disabled.
+
+### Bug Fixes
+
+- [PR #489](https://github.com/zscaler/zscaler-sdk-go/pull/489) - ZIA `adminauditlogs`: the audit log report download now returns the report body as it arrives. `GetAdminAuditLogsDownload` read the report through `Client.Read`, which runs `json.Unmarshal` over the response into the `[]byte` destination. `GET /auditlogEntryReport/download` answers with CSV, so every download failed with `invalid character 'R' looking for beginning of value` on the first character of the CSV header. The download now uses `Client.ReadRaw` with an empty request content type, so the raw bytes are returned untouched and the body-less GET still asks for `application/json` rather than `text/csv`, which the gateway can reject with `415`.
+- [PR #488](https://github.com/zscaler/zscaler-sdk-go/pull/488) - ZIA `adminauditlogs`: a started audit log export is no longer reported as a failure. `CreateAdminAuditLogsExport` required `204 No Content` and rejected anything else with `unexpected response code: 200, expected 204 No Content`. `POST /auditlogEntryReport` answers a started export with `200 OK` carrying `{"status":"EXECUTING","statusId":"..."}`, so the export was started on the tenant and then reported to the caller as an error, which left the report un-polled and un-downloaded. Any `2xx` is now accepted. `AuditLogEntryReportTaskInfo` also gained `statusId` and `reportType`, so the identifier the API returns for the export is no longer dropped.
+
 # 3.8.64 (December 2, 2026)
 
 ## Notes
