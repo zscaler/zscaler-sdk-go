@@ -95,6 +95,22 @@ func CheckErrorInResponse(res *http.Response, respErr error) error {
 			if ex, ok := jsonBody["exception"].(string); ok {
 				parsed.Exception = ex
 			}
+			// ZCC only: several ZCC OneAPI v2 endpoints answer errors as
+			// RFC-7807 problem+json ({type,title,status,detail,id}) instead
+			// of the code/message shape parsed above — e.g. POST
+			// /zcc/papi/public/v2/zia-posture-profiles rejects a duplicate
+			// name with {"title":"Bad Request","detail":"PROFILE_NAME_IN_USE"}.
+			// Because such bodies still carry a recognised `id` field, the
+			// raw-body fallback below never fires and callers saw an empty
+			// message. Surface detail (or title) as the message. Gated on
+			// the /zcc/ path so no other product's error shape changes.
+			if parsed.Message == "" && isZccRequest(res) {
+				if detail, ok := jsonBody["detail"].(string); ok && detail != "" {
+					parsed.Message = detail
+				} else if title, ok := jsonBody["title"].(string); ok {
+					parsed.Message = title
+				}
+			}
 			// None of the recognised fields were present: report the body as
 			// returned instead of an empty code/message, so the API's actual
 			// response is not lost.
@@ -114,6 +130,15 @@ func CheckErrorInResponse(res *http.Response, respErr error) error {
 		Parsed:   parsed,
 		Message:  string(bodyBytes),
 	}
+}
+
+// isZccRequest reports whether the failed response belongs to a ZCC
+// OneAPI call. Every ZCC OneAPI endpoint lives under /zcc/, so the path
+// prefix is the narrowest reliable gate for ZCC-specific error-shape
+// handling without touching any other product.
+func isZccRequest(res *http.Response) bool {
+	return res != nil && res.Request != nil && res.Request.URL != nil &&
+		strings.HasPrefix(res.Request.URL.Path, "/zcc/")
 }
 
 func getBaseURL(u *url.URL) string {

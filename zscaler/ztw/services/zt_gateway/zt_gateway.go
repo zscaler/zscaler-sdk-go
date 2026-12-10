@@ -89,6 +89,7 @@ type GlobalProfile struct {
 type LocationTemplate struct {
 	ID          int                            `json:"id"`
 	Name        string                         `json:"name,omitempty"`
+	Deleted     bool                           `json:"deleted,omitempty"`
 	Desc        string                         `json:"desc,omitempty"`
 	Template    *Template                      `json:"template,omitempty"`
 	Editable    bool                           `json:"editable,omitempty"`

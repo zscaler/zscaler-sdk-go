@@ -531,3 +531,68 @@ func TestIsRetryableServerError_ResponseStillParsable(t *testing.T) {
 	require.Equal(t, "UNEXPECTED_ERROR", respErr.Parsed.Code)
 	require.Equal(t, http.StatusInternalServerError, respErr.Parsed.Status)
 }
+
+// ---------------------------------------------------------------------------
+// ZCC RFC-7807 problem+json enrichment
+//
+// Several ZCC OneAPI v2 endpoints answer errors as problem+json
+// ({type,title,status,detail,id}). The `detail`/`title` must surface as the
+// parsed message — but only for /zcc/ requests, so no other product's error
+// shape changes.
+// ---------------------------------------------------------------------------
+
+const zccProblemBody = `{"type":"about:blank","title":"Bad Request","status":400,"detail":"PROFILE_NAME_IN_USE","id":"09f06a8a-1d1f-4299-951a-88a66bfe436e"}`
+
+func TestCheckErrorInResponse_ZccProblemDetail(t *testing.T) {
+	res := newResponse(http.StatusBadRequest, "application/json", zccProblemBody,
+		http.MethodPost, "https://api.beta.zsapi.net/zcc/papi/public/v2/zia-posture-profiles")
+
+	err := CheckErrorInResponse(res, errors.New("client error"))
+	respErr, ok := AsErrorResponse(err)
+	require.True(t, ok)
+	require.NotNil(t, respErr.Parsed)
+	require.Equal(t, "PROFILE_NAME_IN_USE", respErr.Parsed.Message)
+	require.Equal(t, "09f06a8a-1d1f-4299-951a-88a66bfe436e", respErr.Parsed.ID)
+}
+
+func TestCheckErrorInResponse_ZccProblemTitleFallback(t *testing.T) {
+	body := `{"type":"about:blank","title":"Bad Request","status":400,"id":"abc"}`
+	res := newResponse(http.StatusBadRequest, "application/json", body,
+		http.MethodPost, "https://api.beta.zsapi.net/zcc/papi/public/v2/trusted-networks")
+
+	respErr, ok := AsErrorResponse(CheckErrorInResponse(res, errors.New("client error")))
+	require.True(t, ok)
+	require.Equal(t, "Bad Request", respErr.Parsed.Message)
+}
+
+func TestCheckErrorInResponse_ZccExplicitMessageWins(t *testing.T) {
+	body := `{"message":"Record not available","detail":"IGNORED","id":"abc"}`
+	res := newResponse(http.StatusNotFound, "application/json", body,
+		http.MethodGet, "https://api.beta.zsapi.net/zcc/papi/public/v2/trusted-networks/1")
+
+	respErr, ok := AsErrorResponse(CheckErrorInResponse(res, errors.New("client error")))
+	require.True(t, ok)
+	require.Equal(t, "Record not available", respErr.Parsed.Message)
+}
+
+func TestCheckErrorInResponse_ProblemDetailNotAppliedOutsideZcc(t *testing.T) {
+	// The identical problem+json body on a non-ZCC path must be left
+	// exactly as before: message stays empty (id is a recognised field,
+	// so the raw-body fallback does not fire either).
+	res := newResponse(http.StatusBadRequest, "application/json", zccProblemBody,
+		http.MethodPost, "https://api.beta.zsapi.net/zia/api/v1/urlCategories")
+
+	respErr, ok := AsErrorResponse(CheckErrorInResponse(res, errors.New("client error")))
+	require.True(t, ok)
+	require.Equal(t, "", respErr.Parsed.Message)
+	require.Equal(t, "09f06a8a-1d1f-4299-951a-88a66bfe436e", respErr.Parsed.ID)
+}
+
+func TestIsZccRequest(t *testing.T) {
+	require.True(t, isZccRequest(newResponse(400, "application/json", "{}",
+		http.MethodGet, "https://api.zsapi.net/zcc/papi/public/v2/trusted-networks")))
+	require.False(t, isZccRequest(newResponse(400, "application/json", "{}",
+		http.MethodGet, "https://api.zsapi.net/zia/api/v1/urlCategories")))
+	require.False(t, isZccRequest(&http.Response{}))
+	require.False(t, isZccRequest(nil))
+}
