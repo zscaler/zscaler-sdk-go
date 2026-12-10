@@ -13,9 +13,22 @@ Track all Zscaler SDK GO releases. New resources, features, and bug fixes will b
 
 ---
 
-``Last updated: v3.8.65``
+``Last updated: v3.8.66``
 
 ---
+
+# 3.8.66 (December 10, 2026)
+
+## Notes
+- Golang: **v1.26**
+
+### Enhancements
+
+- [PR #490](https://github.com/zscaler/zscaler-sdk-go/pull/490) - ZTW `zt_gateway`: `LocationTemplate` gained `deleted`, the last field in the API's AWS and GCP gateway schemas that the SDK didn't have. Every documented field of both variants is now covered, nested objects included: on AWS `endpointServiceName`, `endpoints` and `endpointsCount`, and `provData` `accountGroups`, `allowedAccounts` and `additionalAwsAccounts`; on GCP `interceptDeploymentGroup`, `interceptEndpointGroups` and `interceptEndpointGroupsCount`, and `provData` `iamPrincipals`; and on both, `provData` `globalProfile`, `locationName`, `drTestingMode` and the full `locationTemplate`. New unit tests decode a full AWS and a full GCP gateway response and check every one of these fields.
+
+### Bug Fixes
+
+- [PR #490](https://github.com/zscaler/zscaler-sdk-go/pull/490) - ZCC: error responses encoded as RFC-7807 problem+json now surface their `detail` (or `title`) as the parsed error message. Several ZCC OneAPI v2 endpoints reject requests with bodies like `{"title":"Bad Request","detail":"PROFILE_NAME_IN_USE","id":"..."}` — e.g. `POST /zcc/papi/public/v2/zia-posture-profiles` on a duplicate profile name. `errorx.CheckErrorInResponse` only extracted `code`/`message`/`reason`/`exception`, and because the body's `id` field is recognised, the raw-body fallback never fired either: callers saw a status 400 with an empty message and had to capture the wire traffic to learn why the call failed. The `detail` (or, when absent, `title`) is now promoted to the parsed message for requests under the `/zcc/` path only; an explicit `message` field still wins, and error parsing for every other product is byte-for-byte unchanged.
 
 # 3.8.65 (December 8, 2026)
 
