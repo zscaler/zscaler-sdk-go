@@ -17,7 +17,7 @@ Track all Zscaler SDK GO releases. New resources, features, and bug fixes will b
 
 ---
 
-# 3.8.66 (December 8, 2026)
+# 3.8.66 (December 10, 2026)
 
 ## Notes
 - Golang: **v1.26**
