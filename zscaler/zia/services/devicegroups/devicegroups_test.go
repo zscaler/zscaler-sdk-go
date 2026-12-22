@@ -245,6 +245,169 @@ func TestCaseSensitivityOfGetByName(t *testing.T) {
 	}
 }
 
+func TestBuildQueryString(t *testing.T) {
+	boolTrue := true
+	boolFalse := false
+
+	tests := []struct {
+		name     string
+		params   *GetDeviceGroupsQueryParams
+		expected string
+	}{
+		{
+			name:     "nil params",
+			params:   nil,
+			expected: "",
+		},
+		{
+			name:     "all defaults (zero values)",
+			params:   &GetDeviceGroupsQueryParams{},
+			expected: "",
+		},
+		{
+			name:     "include_device_info only",
+			params:   &GetDeviceGroupsQueryParams{IncludeDeviceInfo: true},
+			expected: "?includeDeviceInfo=true",
+		},
+		{
+			name:     "include_pseudo_groups true",
+			params:   &GetDeviceGroupsQueryParams{IncludePseudoGroups: &boolTrue},
+			expected: "?includePseudoGroups=true",
+		},
+		{
+			name:     "include_pseudo_groups false",
+			params:   &GetDeviceGroupsQueryParams{IncludePseudoGroups: &boolFalse},
+			expected: "?includePseudoGroups=false",
+		},
+		{
+			name:     "include_iot_groups only",
+			params:   &GetDeviceGroupsQueryParams{IncludeIOTGroups: true},
+			expected: "?includeIOTGroups=true",
+		},
+		{
+			name:   "all params set",
+			params: &GetDeviceGroupsQueryParams{IncludeDeviceInfo: true, IncludePseudoGroups: &boolTrue, IncludeIOTGroups: true},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.params.buildQueryString()
+			if tt.expected != "" {
+				if got != tt.expected {
+					t.Errorf("buildQueryString() = %q, want %q", got, tt.expected)
+				}
+			} else if tt.name == "all params set" {
+				// For "all params set", just verify all three params are present
+				if !strings.Contains(got, "includeDeviceInfo=true") {
+					t.Errorf("missing includeDeviceInfo=true in %q", got)
+				}
+				if !strings.Contains(got, "includePseudoGroups=true") {
+					t.Errorf("missing includePseudoGroups=true in %q", got)
+				}
+				if !strings.Contains(got, "includeIOTGroups=true") {
+					t.Errorf("missing includeIOTGroups=true in %q", got)
+				}
+			}
+		})
+	}
+}
+
+func TestGetAllDevicesGroupsWithParams(t *testing.T) {
+	service, err := tests.NewOneAPIClient()
+	if err != nil {
+		t.Fatalf("Error creating client: %v", err)
+	}
+
+	boolTrue := true
+	boolFalse := false
+
+	// Test with no params (backward compatible)
+	groups, err := GetAllDevicesGroups(context.Background(), service)
+	if err != nil {
+		t.Fatalf("Error getting device groups without params: %v", err)
+	}
+	baseCount := len(groups)
+	t.Logf("Found %d device groups with no params (API defaults)", baseCount)
+
+	// Test with IncludePseudoGroups explicitly true
+	groupsWithPseudo, err := GetAllDevicesGroups(context.Background(), service, GetDeviceGroupsQueryParams{
+		IncludePseudoGroups: &boolTrue,
+	})
+	if err != nil {
+		t.Fatalf("Error getting device groups with IncludePseudoGroups=true: %v", err)
+	}
+	t.Logf("Found %d device groups with IncludePseudoGroups=true", len(groupsWithPseudo))
+
+	// Test with IncludePseudoGroups explicitly false
+	groupsNoPseudo, err := GetAllDevicesGroups(context.Background(), service, GetDeviceGroupsQueryParams{
+		IncludePseudoGroups: &boolFalse,
+	})
+	if err != nil {
+		t.Fatalf("Error getting device groups with IncludePseudoGroups=false: %v", err)
+	}
+	t.Logf("Found %d device groups with IncludePseudoGroups=false", len(groupsNoPseudo))
+
+	// Test with IncludeIOTGroups
+	groupsWithIOT, err := GetAllDevicesGroups(context.Background(), service, GetDeviceGroupsQueryParams{
+		IncludeIOTGroups: true,
+	})
+	if err != nil {
+		t.Fatalf("Error getting device groups with IncludeIOTGroups=true: %v", err)
+	}
+	t.Logf("Found %d device groups with IncludeIOTGroups=true", len(groupsWithIOT))
+
+	// Test with all params
+	groupsAll, err := GetAllDevicesGroups(context.Background(), service, GetDeviceGroupsQueryParams{
+		IncludeDeviceInfo:   true,
+		IncludePseudoGroups: &boolTrue,
+		IncludeIOTGroups:    true,
+	})
+	if err != nil {
+		t.Fatalf("Error getting device groups with all params: %v", err)
+	}
+	t.Logf("Found %d device groups with all params set to true", len(groupsAll))
+}
+
+func TestGetDeviceGroupByNameWithParams(t *testing.T) {
+	service, err := tests.NewOneAPIClient()
+	if err != nil {
+		t.Fatalf("Error creating client: %v", err)
+	}
+
+	// First get all groups to find a valid name
+	groups, err := GetAllDevicesGroups(context.Background(), service)
+	if err != nil {
+		t.Fatalf("Error getting device groups: %v", err)
+	}
+	if len(groups) == 0 {
+		t.Skip("No device groups found, skipping")
+	}
+
+	boolTrue := true
+	name := groups[0].Name
+
+	// Test without params (backward compatible)
+	group, err := GetDeviceGroupByName(context.Background(), service, name)
+	if err != nil {
+		t.Fatalf("Error getting device group by name without params: %v", err)
+	}
+	if group.Name != name {
+		t.Errorf("Expected name %s, got %s", name, group.Name)
+	}
+
+	// Test with params
+	group, err = GetDeviceGroupByName(context.Background(), service, name, GetDeviceGroupsQueryParams{
+		IncludePseudoGroups: &boolTrue,
+	})
+	if err != nil {
+		t.Fatalf("Error getting device group by name with IncludePseudoGroups=true: %v", err)
+	}
+	if group.Name != name {
+		t.Errorf("Expected name %s, got %s", name, group.Name)
+	}
+}
+
 func TestDeviceGroupFields(t *testing.T) {
 	service, err := tests.NewOneAPIClient()
 	if err != nil {
