@@ -7,7 +7,7 @@
 
 ### Enhancements
 
-- [PR #XXX](https://github.com/zscaler/zscaler-sdk-go/pull/XXX) - ZIA `devicegroups`: `GetDeviceGroupByName` and `GetAllDevicesGroups` now accept an optional `GetDeviceGroupsQueryParams` struct exposing the three documented query parameters for the `GET /deviceGroups` endpoint: `IncludeDeviceInfo`, `IncludePseudoGroups` and `IncludeIOTGroups`. Callers that need explicit control over pseudo groups or IoT groups can pass the struct; existing callers without parameters are unaffected and continue to rely on the API's own defaults. `GetIncludeDeviceInfo` is preserved for backward compatibility and now delegates to the same query-string builder internally.
+- [PR #492](https://github.com/zscaler/zscaler-sdk-go/pull/492) - ZIA `devicegroups`: `GetDeviceGroupByName` and `GetAllDevicesGroups` now accept an optional `GetDeviceGroupsQueryParams` struct exposing the three documented query parameters for the `GET /deviceGroups` endpoint: `IncludeDeviceInfo`, `IncludePseudoGroups` and `IncludeIOTGroups`. Callers that need explicit control over pseudo groups or IoT groups can pass the struct; existing callers without parameters are unaffected and continue to rely on the API's own defaults. `GetIncludeDeviceInfo` is preserved for backward compatibility and now delegates to the same query-string builder internally.
 
 # 3.8.66 (December 10, 2026)
 
