@@ -131,8 +131,10 @@ func GetDeviceGroupByName(ctx context.Context, service *zscaler.Service, deviceG
 // New callers should use GetAllDevicesGroups or GetDeviceGroupByName with GetDeviceGroupsQueryParams.
 func GetIncludeDeviceInfo(ctx context.Context, service *zscaler.Service, includeDeviceInfo, includePseudoGroups bool) ([]DeviceGroups, error) {
 	params := GetDeviceGroupsQueryParams{
-		IncludeDeviceInfo:   includeDeviceInfo,
-		IncludePseudoGroups: &includePseudoGroups,
+		IncludeDeviceInfo: includeDeviceInfo,
+	}
+	if includePseudoGroups {
+		params.IncludePseudoGroups = &includePseudoGroups
 	}
 	var deviceInfos []DeviceGroups
 	err := service.Client.Read(ctx, deviceGroupEndpoint+params.buildQueryString(), &deviceInfos)
