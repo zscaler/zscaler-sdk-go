@@ -71,9 +71,51 @@ type Devices struct {
 	HostName string `json:"hostName,omitempty"`
 }
 
-func GetDeviceGroupByName(ctx context.Context, service *zscaler.Service, deviceGroupName string) (*DeviceGroups, error) {
+// GetDeviceGroupsQueryParams represents the optional query parameters for the
+// Get Device Groups API endpoint. All fields default to the API's own defaults
+// when left at their zero value (false).
+type GetDeviceGroupsQueryParams struct {
+	// Include or exclude device information. Default: false
+	IncludeDeviceInfo bool
+	// Include or exclude Zscaler Client Connector and Cloud Browser Isolation-related device groups. Default: true (API-side)
+	IncludePseudoGroups *bool
+	// Include or exclude IoT device groups. Default: false
+	IncludeIOTGroups bool
+}
+
+// buildQueryString returns the query string for the given parameters.
+// Only explicitly set parameters are included; unset fields rely on API defaults.
+func (p *GetDeviceGroupsQueryParams) buildQueryString() string {
+	if p == nil {
+		return ""
+	}
+	qp := url.Values{}
+	if p.IncludeDeviceInfo {
+		qp.Set("includeDeviceInfo", "true")
+	}
+	if p.IncludePseudoGroups != nil {
+		if *p.IncludePseudoGroups {
+			qp.Set("includePseudoGroups", "true")
+		} else {
+			qp.Set("includePseudoGroups", "false")
+		}
+	}
+	if p.IncludeIOTGroups {
+		qp.Set("includeIOTGroups", "true")
+	}
+	if len(qp) == 0 {
+		return ""
+	}
+	return "?" + qp.Encode()
+}
+
+func GetDeviceGroupByName(ctx context.Context, service *zscaler.Service, deviceGroupName string, opts ...GetDeviceGroupsQueryParams) (*DeviceGroups, error) {
+	var params *GetDeviceGroupsQueryParams
+	if len(opts) > 0 {
+		params = &opts[0]
+	}
 	var deviceGroups []DeviceGroups
-	err := service.Client.Read(ctx, deviceGroupEndpoint, &deviceGroups)
+	err := service.Client.Read(ctx, deviceGroupEndpoint+params.buildQueryString(), &deviceGroups)
 	if err != nil {
 		return nil, err
 	}
@@ -85,27 +127,28 @@ func GetDeviceGroupByName(ctx context.Context, service *zscaler.Service, deviceG
 	return nil, fmt.Errorf("no device group found with name: %s", deviceGroupName)
 }
 
+// GetIncludeDeviceInfo is kept for backward compatibility.
+// New callers should use GetAllDevicesGroups or GetDeviceGroupByName with GetDeviceGroupsQueryParams.
 func GetIncludeDeviceInfo(ctx context.Context, service *zscaler.Service, includeDeviceInfo, includePseudoGroups bool) ([]DeviceGroups, error) {
-	queryParams := url.Values{}
-	if includeDeviceInfo {
-		queryParams.Set("includeDeviceInfo", "true")
+	params := GetDeviceGroupsQueryParams{
+		IncludeDeviceInfo:   includeDeviceInfo,
+		IncludePseudoGroups: &includePseudoGroups,
 	}
-	if includePseudoGroups {
-		queryParams.Set("includePseudoGroups", "true")
-	}
-
-	endpoint := fmt.Sprintf("%s?%s", deviceGroupEndpoint, queryParams.Encode())
 	var deviceInfos []DeviceGroups
-	err := service.Client.Read(ctx, endpoint, &deviceInfos)
+	err := service.Client.Read(ctx, deviceGroupEndpoint+params.buildQueryString(), &deviceInfos)
 	if err != nil {
 		return nil, err
 	}
 	return deviceInfos, nil
 }
 
-func GetAllDevicesGroups(ctx context.Context, service *zscaler.Service) ([]DeviceGroups, error) {
+func GetAllDevicesGroups(ctx context.Context, service *zscaler.Service, opts ...GetDeviceGroupsQueryParams) ([]DeviceGroups, error) {
+	var params *GetDeviceGroupsQueryParams
+	if len(opts) > 0 {
+		params = &opts[0]
+	}
 	var owners []DeviceGroups
-	err := common.ReadAllPages(ctx, service.Client, deviceGroupEndpoint, &owners)
+	err := common.ReadAllPages(ctx, service.Client, deviceGroupEndpoint+params.buildQueryString(), &owners)
 	return owners, err
 }
 
